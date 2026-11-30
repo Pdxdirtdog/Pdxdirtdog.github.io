@@ -15,7 +15,10 @@
  *     siteBase, homeValueUrl, probateUrl, seniorUrl, poweredBy,
  *     position,         // "left" (default) or "right"
  *     openOnLoad,       // default true; skipped if closed within autoOpenSnoozeHours
- *     autoOpenSnoozeHours // default 24; close stays in effect across pages
+ *     autoOpenSnoozeHours, // default 24; close stays in effect across pages
+ *     teaserMode,       // "auto" (default): full panel on home, teaser elsewhere; "off"; "always"
+ *     teaserDelayMs,    // default 4000
+ *     teaserSnoozeHours // default 24, per area/page type
  *   };
  *
  * Public API: window.PREChat.open() / close() / toggle() / reset()
@@ -63,7 +66,11 @@
     position: "left",
     /* Open the panel on page load unless the visitor closed it within autoOpenSnoozeHours. */
     openOnLoad: true,
-    autoOpenSnoozeHours: 24
+    autoOpenSnoozeHours: 24,
+    /* auto = full panel on the homepage; compact teaser on other pages. */
+    teaserMode: "auto",
+    teaserDelayMs: 4000,
+    teaserSnoozeHours: 24
   };
 
   var AREA_GROUPS = [
@@ -363,6 +370,35 @@
     '  background:#fff7e6;color:#6a4b00;font-size:12.5px;border:1px solid #f3e0b0;',
     '}',
     '.pre-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);}',
+    '.pre-teaser{',
+    '  position:fixed;left:80px;bottom:100px;z-index:2147483002;',
+    '  width:min(320px,calc(100vw - 110px));',
+    '  background:#fff;color:#404040;',
+    '  border:1.5px solid var(--blue);border-radius:16px;',
+    '  box-shadow:0 10px 28px rgba(18,52,69,.18);',
+    '  display:none;align-items:flex-start;gap:10px;',
+    '  padding:12px 34px 12px 12px;',
+    '  font-family:Nunito,system-ui,sans-serif;font-size:14px;line-height:1.4;',
+    '  cursor:pointer;text-align:left;',
+    '}',
+    '.pre--left .pre-teaser{left:80px;right:auto;}',
+    '.pre:not(.pre--left) .pre-teaser{left:auto;right:20px;}',
+    '.pre-teaser.is-visible{display:flex;}',
+    '.pre-teaser-av{',
+    '  position:relative;flex:0 0 auto;width:36px;height:36px;border-radius:50%;',
+    '  overflow:hidden;background:var(--blue);border:2px solid #e6e6e6;',
+    '}',
+    '.pre-teaser-av img{width:100%;height:100%;object-fit:cover;display:block;}',
+    '.pre-teaser-av .pre-dot{right:-1px;bottom:-1px;width:10px;height:10px;border-width:2px;border-color:#fff;}',
+    '.pre-teaser-text{flex:1;min-width:0;color:#404040;}',
+    '.pre-teaser-name{font-family:Montserrat,Nunito,sans-serif;font-weight:700;}',
+    '.pre-teaser-x{',
+    '  position:absolute;top:6px;right:6px;width:24px;height:24px;border:0;',
+    '  border-radius:50%;background:transparent;color:#404040;cursor:pointer;',
+    '  display:flex;align-items:center;justify-content:center;padding:0;',
+    '}',
+    '.pre-teaser-x:hover,.pre-teaser-x:focus-visible{background:rgba(64,64,64,.1);outline:none;}',
+    '.pre-teaser-x svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;}',
     '@media (max-width:767px){',
     '  .pre-panel{',
     '    right:0;left:0;bottom:0;width:100vw;',
@@ -376,10 +412,14 @@
     '  .pre-chips{gap:6px;}',
     '  .pre-chip{padding:6px 11px;font-size:12.5px;}',
     '  .pre-close{width:40px;height:40px;}',
+    '  .pre-teaser,.pre--left .pre-teaser,.pre:not(.pre--left) .pre-teaser{',
+    '    left:auto;right:16px;bottom:96px;',
+    '    width:min(300px,calc(100vw - 32px));',
+    '  }',
     '}',
     '@media (prefers-reduced-motion:reduce){',
     '  .pre-pulse{animation:none;display:none;}',
-    '  .pre-panel,.pre-launcher{transition:none;}',
+    '  .pre-panel,.pre-launcher,.pre-teaser{transition:none;}',
     '  .pre-typing i{animation:none;}',
     '}'
   ].join("\n");
@@ -776,6 +816,346 @@
     }
   }
 
+  function pagePathname(cfg) {
+    try {
+      var u = new URL(pageHref(cfg), SITE + "/");
+      return String(u.pathname || "/").replace(/\/+$/, "") || "/";
+    } catch (e) {
+      return "/";
+    }
+  }
+
+  function isHomePage(cfg) {
+    var path = pagePathname(cfg);
+    if (path === "/" || path === "/index" || path === "/index.html") return true;
+    if (cfg && cfg.pageUrl) return false;
+    if (/\/demo\.html$/i.test(path)) return true;
+    return false;
+  }
+
+  function liveDomAllowed(cfg) {
+    if (!cfg || !cfg.pageUrl) return true;
+    try {
+      var want = new URL(pageHref(cfg), SITE + "/");
+      var here = global.location && new URL(global.location.href);
+      if (!here) return false;
+      return want.pathname.replace(/\/+$/, "") === String(here.pathname || "").replace(/\/+$/, "");
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function textOf(sel) {
+    if (!global.document) return "";
+    var el = document.querySelector(sel);
+    return el ? String(el.textContent || "").replace(/\s+/g, " ").trim() : "";
+  }
+
+  function cleanVisibleName(s) {
+    s = String(s || "").replace(/\s+/g, " ").trim();
+    if (!s) return "";
+    s = s.replace(/\s*[\|–—:]\s*(Homes for Sale.*|Schools.*|Local Realtor.*)$/i, "");
+    return s.slice(0, 80);
+  }
+
+  function townFromPath(path) {
+    var i;
+    for (i = 0; i < ALL_AREAS.length; i++) {
+      var p = String(ALL_AREAS[i].path || "").replace(/\/+$/, "") || "/";
+      if (path === p || path.indexOf(p + "/") === 0) return ALL_AREAS[i];
+    }
+    return null;
+  }
+
+  function extractListingFacts() {
+    var facts = {};
+    var h1 = textOf("h1");
+    if (h1) {
+      facts.address = h1.replace(/\s+/g, " ").trim();
+      var short = h1.split("\n")[0].trim();
+      if (/,\s*OR\b|\bOR\s+\d{5}/i.test(facts.address)) {
+        var m = facts.address.match(/^(.+?)(?:,\s*)?(?:Lake Oswego|Portland|West Linn|Beaverton|Tigard|Tualatin|Oregon City|Happy Valley|Gresham|Vancouver|Camas|Battle Ground|Milwaukie|Wilsonville|Sherwood|Hillsboro|Tigard)?(?:,)?\s*(?:OR|WA)?\s*\d{5}(?:-\d{4})?$/i);
+        if (m && m[1]) short = m[1].replace(/,\s*$/, "").trim();
+      }
+      if (short && short.length < facts.address.length) facts.street = short;
+    }
+    var blob = "";
+    if (global.document) {
+      var h = document.querySelector("h1");
+      var root = h && (h.parentElement || h);
+      blob = root ? String(root.textContent || "") : "";
+      if (blob.length < 20) blob = String((document.body && document.body.innerText) || "").slice(0, 800);
+    }
+    var price = blob.match(/\$[0-9][0-9,]{2,}(?:\.\d{2})?/);
+    if (price) facts.price = price[0];
+    var beds = blob.match(/(\d+)\s*(?:Beds?|bd)\b/i);
+    if (beds) facts.beds = beds[1] + (beds[1] === "1" ? " bed" : " beds");
+    var baths = blob.match(/(\d+(?:\.\d+)?)\s*(?:Full\s+)?(?:Baths?|ba)\b/i);
+    if (baths) facts.baths = baths[1] + (baths[1] === "1" ? " bath" : " baths");
+    var mls = blob.match(/MLS\s*#\s*([A-Za-z0-9-]+)/i);
+    if (mls) facts.mls = mls[1];
+    return facts;
+  }
+
+  function titleFromSlug(slug) {
+    slug = String(slug || "").replace(/_+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+    if (!slug) return "";
+    return slug.split("-").map(function (w) {
+      if (!w) return "";
+      var low = w.toLowerCase();
+      if (low === "or" || low === "wa" || low === "st" || low === "ne" || low === "nw" || low === "se" || low === "sw") return low.toUpperCase();
+      if (/^\d/.test(w)) return w;
+      return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    }).join(" ");
+  }
+
+  function detectPageContext(cfg) {
+    var href = pageHref(cfg) || "";
+    var ctx = { type: "other", url: href, question: "", key: "other", area: "", town: "", title: "" };
+    var u, path, query, parts, town, h1, zip, city, facts, street, areaName, title, crumb;
+    try {
+      u = new URL(href, SITE + "/");
+    } catch (e) {
+      ctx.question = "Hi, I'm Ricky B. Need help with your search?";
+      ctx.key = "fallback";
+      return ctx;
+    }
+    path = String(u.pathname || "/").replace(/\/+$/, "") || "/";
+    query = u.searchParams;
+    parts = path.split("/").filter(Boolean);
+    h1 = liveDomAllowed(cfg) ? cleanVisibleName(textOf("h1")) : "";
+    title = liveDomAllowed(cfg) ? cleanVisibleName((global.document && document.title) || "") : "";
+    crumb = liveDomAllowed(cfg) ? textOf(".si-breadcrumb, .breadcrumb, .si-container.si-breadcrumb") : "";
+    ctx.title = h1 || title;
+    town = townFromPath(path);
+
+    if (isHomePage(cfg)) {
+      ctx.type = "home";
+      ctx.key = "home";
+      return ctx;
+    }
+
+    if (/^\/property-search\/detail(\/|$)/.test(path)) {
+      ctx.type = "listing";
+      facts = liveDomAllowed(cfg) ? extractListingFacts() : {};
+      if (!facts.street) {
+        var slug = parts[parts.length - 1] || "";
+        var sm = slug.match(/^(\d[\w-]*)-(?:lake-oswego|portland|west-linn|beaverton|tigard|tualatin|oregon-city|happy-valley|gresham|vancouver|camas|battle-ground|milwaukie|wilsonville)-or-\d{5}/i);
+        if (sm) facts.street = titleFromSlug(sm[1]);
+        else if (/^\d/.test(slug)) facts.address = facts.address || titleFromSlug(slug);
+      }
+      if (h1 && !facts.address) facts.address = h1;
+      if (town) ctx.town = town.name;
+      if (!ctx.town && /Lake Oswego/i.test((facts.address || "") + " " + crumb)) ctx.town = "Lake Oswego";
+      street = facts.street || (facts.address ? String(facts.address).split(",")[0].trim() : "");
+      if (facts.address) ctx.address = facts.address;
+      if (street) ctx.street = street;
+      if (facts.price) ctx.price = facts.price;
+      if (facts.beds) ctx.beds = facts.beds;
+      if (facts.baths) ctx.baths = facts.baths;
+      if (facts.mls) ctx.mls = facts.mls;
+      ctx.key = "listing:" + (parts[3] || parts[parts.length - 1] || "detail");
+      if (street) {
+        ctx.question = "Want to know more about " + street + ", or set up a tour?";
+      } else if (ctx.town) {
+        ctx.question = "Curious how this home compares to others in " + ctx.town + "?";
+      } else {
+        ctx.question = "Want to know more about this home, or set up a tour?";
+      }
+      return ctx;
+    }
+
+    if (/^\/property-search\/results(\/|$)/.test(path)) {
+      ctx.type = "search";
+      city = query.get("city") || query.get("City") || "";
+      if (!city && town) city = town.name;
+      ctx.area = city;
+      ctx.town = city;
+      ctx.key = "search:" + (query.get("searchid") || city || "all").toLowerCase();
+      ctx.question = city
+        ? "Need help narrowing your search in " + city + "?"
+        : "Need help narrowing your search?";
+      return ctx;
+    }
+
+    if (path === "/zip" || path.indexOf("/zip/") === 0) {
+      ctx.type = "zip";
+      zip = query.get("zip") || query.get("ZIP") || "";
+      if (!zip && liveDomAllowed(cfg)) {
+        zip = (textOf("#zmap-zip-title") || "").replace(/\D/g, "").slice(0, 5);
+      }
+      if (!zip) zip = (u.hash.match(/(\d{5})/) || [])[1] || "";
+      ctx.area = zip;
+      ctx.key = "zip:" + (zip || "map");
+      ctx.question = zip
+        ? "Need help searching homes in " + zip + "?"
+        : "Need help searching homes by ZIP code?";
+      return ctx;
+    }
+
+    if (/^\/schools-districts(\/|$)/.test(path)) {
+      ctx.type = "school";
+      areaName = h1 || (parts[1] && parts[1] !== "all" ? titleFromSlug(parts[1]) : "");
+      if (parts.length <= 1 || parts[1] === "all") {
+        ctx.key = "school:all";
+        ctx.area = "Portland-area school districts";
+        ctx.question = "Did you have any questions I can answer about Portland-area school districts?";
+        return ctx;
+      }
+      ctx.area = areaName || "";
+      ctx.key = "school:" + parts[1];
+      ctx.question = areaName
+        ? "Did you have any questions I can answer about " + areaName + "?"
+        : "Did you have any questions I can answer about this school district?";
+      return ctx;
+    }
+
+    if (isSellerPage(cfg)) {
+      ctx.type = "seller";
+      ctx.key = "seller:" + (parts[parts.length - 1] || "seller");
+      ctx.question = (cfg && cfg.sellerGreeting) || "Hi, I'm Ricky B. Thinking about selling? How can I help today?";
+      return ctx;
+    }
+
+    if (town && path !== String(town.path || "").replace(/\/+$/, "")) {
+      var sub = parts[parts.length - 1] || "";
+      if (sub && sub !== "neighborhoods" && sub !== "schools" && sub !== "homes") {
+        ctx.type = "neighborhood";
+        ctx.town = town.name;
+        areaName = h1 || titleFromSlug(sub);
+        if (areaName) areaName = areaName.replace(/\s*[|:].*$/, "").trim();
+        ctx.area = areaName;
+        ctx.key = "neighborhood:" + sub;
+        ctx.question = areaName
+          ? "Did you have any questions I can answer about the " + areaName + " neighborhood?"
+          : "Did you have any questions I can answer about this " + town.name + " neighborhood?";
+        return ctx;
+      }
+      if (sub === "neighborhoods") {
+        ctx.type = "town";
+        ctx.area = town.name;
+        ctx.town = town.name;
+        ctx.key = "town-neighborhoods:" + town.path;
+        ctx.question = "Need help exploring " + town.name + " neighborhoods?";
+        return ctx;
+      }
+    }
+
+    if (town) {
+      ctx.type = "town";
+      ctx.area = town.name;
+      ctx.town = town.name;
+      ctx.key = "town:" + String(town.path || "").replace(/\//g, "");
+      ctx.question = "Did you have any questions I can answer about living in " + town.name + "?";
+      return ctx;
+    }
+
+    if (/^\/blog\//.test(path)) {
+      ctx.type = "blog";
+      ctx.key = "blog:" + (parts[parts.length - 1] || "post");
+      ctx.question = "Hi, I'm Ricky B. Need help with your search?";
+      return ctx;
+    }
+
+    ctx.key = "page:" + (parts[0] || "other");
+    ctx.question = "Hi, I'm Ricky B. Need help with your search?";
+    return ctx;
+  }
+
+  function teaserLeadIn(ctx, cfg) {
+    var q = (ctx && ctx.question) || "Hi, I'm Ricky B. Need help with your search?";
+    if (/^hi,?\s*i'?m\s+/i.test(q)) return q;
+    var name = (cfg && cfg.botName) || "Ricky B";
+    return "Hi, I'm " + name + ". " + q;
+  }
+
+  var CHAT_HASHES = {
+    chat: 1,
+    ricky: 1,
+    "open-chat": 1,
+    "ask-ricky": 1,
+    "ricky-b": 1,
+    rickyb: 1
+  };
+
+  function chatHashFromHref(href) {
+    if (!href) return "";
+    try {
+      var u = new URL(href, (global.location && global.location.href) || SITE + "/");
+      var h = String(u.hash || "").replace(/^#/, "").toLowerCase().replace(/\/+$/, "");
+      return CHAT_HASHES[h] ? h : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function hasChatOpenHash() {
+    return !!(global.location && chatHashFromHref(global.location.href));
+  }
+
+  var TEASER_KEY = "pre_chat_teaser_dismissed";
+
+  function readTeaserMap() {
+    var raw = storageGet(TEASER_KEY);
+    if (!raw) return {};
+    try {
+      var obj = JSON.parse(raw);
+      return obj && typeof obj === "object" ? obj : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function teaserSnoozeHours(cfg) {
+    var n = Number(cfg && cfg.teaserSnoozeHours);
+    if (!isFinite(n) || n < 0) n = 24;
+    return n;
+  }
+
+  function isTeaserSnoozed(cfg, key) {
+    if (!key) return false;
+    var ts = parseInt(readTeaserMap()[key], 10);
+    if (!ts) return false;
+    var hours = teaserSnoozeHours(cfg);
+    if (hours === 0) return false;
+    return (Date.now() - ts) < hours * 60 * 60 * 1000;
+  }
+
+  function rememberTeaserDismissed(cfg, key) {
+    if (!key) return;
+    var map = readTeaserMap();
+    map[key] = String(Date.now());
+    try {
+      storageSet(TEASER_KEY, JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  function teaserModeOf(cfg) {
+    var m = String((cfg && cfg.teaserMode) || "auto").toLowerCase();
+    if (m === "off" || m === "false" || m === "0") return "off";
+    if (m === "always") return "always";
+    return "auto";
+  }
+
+  function shouldOpenFullOnLoad(cfg) {
+    if (hasChatOpenHash()) return true;
+    var v = cfg && cfg.openOnLoad;
+    if (v === false || v === "false" || v === "0") return false;
+    if (isAutoOpenSnoozed(cfg)) return false;
+    var mode = teaserModeOf(cfg);
+    if (mode === "always") return false;
+    if (mode === "off") return true;
+    return isHomePage(cfg);
+  }
+
+  function shouldScheduleTeaser(cfg) {
+    var mode = teaserModeOf(cfg);
+    if (mode === "off") return false;
+    if (hasChatOpenHash()) return false;
+    if (mode === "always") return true;
+    return !isHomePage(cfg);
+  }
+
   function starterChips(cfg) {
     return isSellerPage(cfg) ? sellerStarterChips() : defaultStarterChips();
   }
@@ -979,9 +1359,45 @@
       $("div", { class: "pre-footer", text: "Powered by " + cfg.poweredBy })
     ]);
 
+    var teaserAvInner;
+    if (cfg.avatarUrl) teaserAvInner = $("img", { src: cfg.avatarUrl, alt: "" });
+    else teaserAvInner = document.createTextNode(initials(cfg));
+    var teaserText = $("div", { class: "pre-teaser-text" });
+    var teaserClose = $("button", {
+      class: "pre-teaser-x",
+      type: "button",
+      "aria-label": "Dismiss",
+      onclick: function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        self.dismissTeaser();
+      }
+    }, [svg('<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></svg>')]);
+    var teaser = $("div", {
+      class: "pre-teaser",
+      role: "dialog",
+      "aria-label": (cfg.botName || "Ricky B") + " message",
+      hidden: "hidden",
+      onclick: function (e) {
+        var t = e.target && e.target.nodeType === 1 ? e.target : (e.target && e.target.parentElement);
+        if (t && t.closest && t.closest(".pre-teaser-x")) return;
+        self.openFromTeaser();
+      }
+    }, [
+      $("div", { class: "pre-teaser-av" }, [
+        teaserAvInner,
+        $("span", { class: "pre-dot", title: "Online" })
+      ]),
+      teaserText,
+      teaserClose
+    ]);
+
     this.root.appendChild(panel);
+    this.root.appendChild(teaser);
     this.root.appendChild(launcher);
     this.ui.panel = panel;
+    this.ui.teaser = teaser;
+    this.ui.teaserText = teaserText;
     this.ui.launcher = launcher;
     this.ui.messages = messages;
     this.ui.input = input;
@@ -993,6 +1409,26 @@
     var self = this;
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && self.state.open) self.close();
+      else if (e.key === "Escape" && self.state.teaser) self.dismissTeaser();
+    });
+    document.addEventListener("click", function (e) {
+      var t = e.target && e.target.nodeType === 1 ? e.target : (e.target && e.target.parentElement);
+      var a = t && t.closest && t.closest("a[href]");
+      if (!a) return;
+      var href = a.getAttribute("href");
+      if (!chatHashFromHref(href)) return;
+      try {
+        var u = new URL(href, global.location.href);
+        var here = global.location;
+        var samePath = String(u.pathname || "").replace(/\/+$/, "") === String(here.pathname || "").replace(/\/+$/, "");
+        if (samePath && u.origin === here.origin) {
+          e.preventDefault();
+          self.open({ focus: true });
+        }
+      } catch (err) {}
+    }, true);
+    global.addEventListener("hashchange", function () {
+      if (hasChatOpenHash()) self.open({ focus: true });
     });
   };
 
@@ -1008,7 +1444,77 @@
     }, 6000);
   };
 
+  Widget.prototype.hideTeaser = function () {
+    if (this._teaserTimer) {
+      clearTimeout(this._teaserTimer);
+      this._teaserTimer = null;
+    }
+    if (this.ui.teaser) {
+      this.ui.teaser.classList.remove("is-visible");
+      this.ui.teaser.setAttribute("hidden", "hidden");
+    }
+    this.state.teaser = false;
+  };
+
+  Widget.prototype.renderTeaserText = function (ctx) {
+    var cfg = this.cfg;
+    var name = cfg.botName || "Ricky B";
+    var q = teaserLeadIn(ctx, cfg);
+    var prefix = "Hi, I'm " + name + ".";
+    var node = this.ui.teaserText;
+    if (!node) return;
+    node.innerHTML = "";
+    if (q.indexOf(prefix) === 0) {
+      node.appendChild(document.createTextNode("Hi, I'm "));
+      node.appendChild($("span", { class: "pre-teaser-name", text: name }));
+      node.appendChild(document.createTextNode("." + q.slice(prefix.length)));
+    } else {
+      node.textContent = q;
+    }
+  };
+
+  Widget.prototype.showTeaser = function () {
+    var ctx = this.pageContext || detectPageContext(this.cfg);
+    this.pageContext = ctx;
+    if (this.state.open) return;
+    if (isTeaserSnoozed(this.cfg, ctx.key)) return;
+    this.renderTeaserText(ctx);
+    if (this.ui.teaser) {
+      this.ui.teaser.classList.add("is-visible");
+      this.ui.teaser.removeAttribute("hidden");
+    }
+    this.state.teaser = true;
+  };
+
+  Widget.prototype.scheduleTeaser = function () {
+    var self = this;
+    if (this.state.open) return;
+    var ctx = this.pageContext || detectPageContext(this.cfg);
+    this.pageContext = ctx;
+    if (isTeaserSnoozed(this.cfg, ctx.key)) return;
+    var delay = Number(this.cfg.teaserDelayMs);
+    if (!isFinite(delay) || delay < 0) delay = 4000;
+    if (delay > 15000) delay = 15000;
+    if (this._teaserTimer) clearTimeout(this._teaserTimer);
+    this._teaserTimer = setTimeout(function () {
+      self._teaserTimer = null;
+      if (!self.state.open) self.showTeaser();
+    }, delay);
+  };
+
+  Widget.prototype.dismissTeaser = function () {
+    var ctx = this.pageContext || detectPageContext(this.cfg);
+    rememberTeaserDismissed(this.cfg, ctx && ctx.key);
+    this.hideTeaser();
+  };
+
+  Widget.prototype.openFromTeaser = function () {
+    this.hideTeaser();
+    this.open({ focus: true });
+  };
+
   Widget.prototype.open = function (opts) {
+    this.hideTeaser();
     this.state.open = true;
     setPageChatOpen(true);
     this.ui.panel.classList.add("is-open");
@@ -1026,6 +1532,10 @@
   Widget.prototype.close = function () {
     this.state.open = false;
     rememberClosed(this.cfg);
+    if (!isHomePage(this.cfg)) {
+      var ctx = this.pageContext || detectPageContext(this.cfg);
+      rememberTeaserDismissed(this.cfg, ctx && ctx.key);
+    }
     setPageChatOpen(false);
     this.ui.panel.classList.remove("is-open");
     this.ui.panel.setAttribute("hidden", "hidden");
@@ -1053,12 +1563,24 @@
     this.greet();
   };
 
-  Widget.prototype.greet = function () {
+  Widget.prototype.greet = function (override) {
     var seller = isSellerPage(this.cfg);
     if (seller) this.state.intent = "seller";
+    var ctx = this.pageContext || detectPageContext(this.cfg);
+    this.pageContext = ctx;
+    var text;
+    if (override && override.text) {
+      text = override.text;
+    } else if (!isHomePage(this.cfg) && ctx && ctx.question) {
+      text = teaserLeadIn(ctx, this.cfg);
+    } else if (seller) {
+      text = this.cfg.sellerGreeting || "Hi, I'm Ricky B. Thinking about selling? How can I help today?";
+    } else {
+      text = this.cfg.greeting;
+    }
     this.pushBot({
-      text: seller ? (this.cfg.sellerGreeting || "Hi, I'm Ricky B. Thinking about selling? How can I help today?") : this.cfg.greeting,
-      chips: starterChips(this.cfg)
+      text: text,
+      chips: (override && override.chips) || starterChips(this.cfg)
     }, true);
   };
 
@@ -1809,6 +2331,7 @@
         message: text,
         history: history,
         pageUrl: pageHref(self.cfg) || (global.location && global.location.href),
+        pageContext: self.pageContext || detectPageContext(self.cfg),
         source: "portlandrealestate.guide-chat-widget"
       }),
       mode: "cors",
@@ -1987,9 +2510,11 @@
       config: cfg,
       _widget: w
     };
-    if (shouldOpenOnLoad(cfg)) {
+    if (shouldOpenFullOnLoad(cfg)) {
       setPageChatOpen(true);
       w.open({ focus: false });
+    } else if (shouldScheduleTeaser(cfg)) {
+      w.scheduleTeaser();
     }
   }
 
