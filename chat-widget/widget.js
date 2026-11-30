@@ -13,7 +13,7 @@
  *     apiUrl,           // POST /chat on the worker; unset = FAQ/scripted fallback
  *     leadWebhookUrl,   // POST /lead on the worker; unset = do not send
  *     siteBase, homeValueUrl, probateUrl, seniorUrl, poweredBy,
- *     position,         // "left" (default) or "right"
+ *     position,         // "right" (default) or "left"
  *     openOnLoad,       // default true; skipped if closed within autoOpenSnoozeHours
  *     autoOpenSnoozeHours, // default 24; close stays in effect across pages
  *     teaserMode,       // "auto" (default): full panel on home, teaser elsewhere; "off"; "always"
@@ -63,7 +63,7 @@
     pageUrl: "",
     sellerMode: "",
     poweredBy: "PortlandRealEstate.guide",
-    position: "left",
+    position: "right",
     /* Open the panel on page load unless the visitor closed it within autoOpenSnoozeHours. */
     openOnLoad: true,
     autoOpenSnoozeHours: 24,
@@ -371,7 +371,7 @@
     '}',
     '.pre-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);}',
     '.pre-teaser{',
-    '  position:fixed;left:80px;bottom:100px;z-index:2147483002;',
+    '  position:fixed;right:20px;bottom:100px;z-index:2147483002;',
     '  width:min(320px,calc(100vw - 110px));',
     '  background:#fff;color:#404040;',
     '  border:1.5px solid var(--blue);border-radius:16px;',
