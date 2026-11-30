@@ -16,6 +16,7 @@
  *     position,         // "right" (default) or "left"
  *     openOnLoad,       // default true; skipped if closed within autoOpenSnoozeHours
  *     autoOpenSnoozeHours, // default 24; close stays in effect across pages
+ *     autoOpenMaxDismissals, // default 2; after this many panel closes or teaser X's in the window, no auto popups
  *     teaserMode,       // "auto" (default): full panel on home, teaser elsewhere; "off"; "always"
  *     teaserDelayMs,    // default 4000
  *     teaserSnoozeHours // default 24, per area/page type
@@ -67,6 +68,7 @@
     /* Open the panel on page load unless the visitor closed it within autoOpenSnoozeHours. */
     openOnLoad: true,
     autoOpenSnoozeHours: 24,
+    autoOpenMaxDismissals: 2,
     /* auto = full panel on the homepage; compact teaser on other pages. */
     teaserMode: "auto",
     teaserDelayMs: 4000,
@@ -909,6 +911,67 @@
     }).join(" ");
   }
 
+  function stripSiteSuffix(s) {
+    s = String(s || "")
+      .replace(/&amp;/g, "&")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&middot;/g, "·")
+      .replace(/&[lL]t;/g, "<")
+      .replace(/&[gG]t;/g, ">");
+    s = cleanVisibleName(s);
+    s = s.replace(/\s*[|\-–—·]\s*(PortlandRealEstate\.guide|Portland Real Estate(?:\.guide)?(?: Guide)?|PRE|eXp Realty).*$/i, "");
+    s = s.replace(/,?\s*\(?20\d{2}(?:-\d{2})?\)?\s*$/, "");
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  function looksLikeSlogan(s) {
+    s = String(s || "").trim();
+    if (!s) return true;
+    if (s.length <= 28 && /[.!]$/.test(s)) return true;
+    if (/^(contact us today!?|communities|preferred vendors|portland real estate guide)$/i.test(s)) return true;
+    return false;
+  }
+
+  function bestTopic(h1, title, slug) {
+    var a = stripSiteSuffix(h1);
+    var b = stripSiteSuffix(title);
+    var c = titleFromSlug(slug || "");
+    if (a && !looksLikeSlogan(a)) {
+      if (a.length > 88 && b && b.length >= 16 && b.length < a.length) return b;
+      if (a.length > 88 && a.indexOf(":") > 24) return a.split(":")[0].trim();
+      return a;
+    }
+    if (b && !looksLikeSlogan(b)) return b;
+    return c;
+  }
+
+  function leadTopic(topic) {
+    var t = String(topic || "").trim();
+    if (!t) return t;
+    if (/^(how|where|what|why|when|who|can|do|does|is|are)\b/i.test(t)) {
+      t = t.charAt(0).toLowerCase() + t.slice(1);
+    }
+    return t;
+  }
+
+  function holidayName(text) {
+    var s = String(text || "");
+    if (/\bsanta\b/i.test(s)) return "Santa";
+    if (/\bchristmas\b/i.test(s)) return "Christmas";
+    if (/\bhalloween\b/i.test(s)) return "Halloween";
+    if (/\bthanksgiving\b/i.test(s)) return "Thanksgiving";
+    return "";
+  }
+
+  function questionAboutTopic(h1, title, slug) {
+    var blob = [h1, title, slug, titleFromSlug(slug || "")].join(" ");
+    var holiday = holidayName(blob);
+    if (holiday) return "Looking for more " + holiday + " fun around Portland?";
+    var topic = bestTopic(h1, title, slug);
+    if (!topic) return "Did you have any questions I can answer about this page?";
+    return "Have any questions about " + leadTopic(topic) + "?";
+  }
+
   function detectPageContext(cfg) {
     var href = pageHref(cfg) || "";
     var ctx = { type: "other", url: href, question: "", key: "other", area: "", town: "", title: "" };
@@ -916,7 +979,7 @@
     try {
       u = new URL(href, SITE + "/");
     } catch (e) {
-      ctx.question = "Hi, I'm Ricky B. Need help with your search?";
+      ctx.question = questionAboutTopic("", "", "");
       ctx.key = "fallback";
       return ctx;
     }
@@ -975,6 +1038,20 @@
       ctx.question = city
         ? "Need help narrowing your search in " + city + "?"
         : "Need help narrowing your search?";
+      return ctx;
+    }
+
+    if (/^\/property-search\/property-tracker(\/|$)/.test(path)) {
+      ctx.type = "search-tool";
+      ctx.key = "search:tracker";
+      ctx.question = "Need help tracking homes from your search?";
+      return ctx;
+    }
+
+    if (/^\/property-search\/site-map(\/|$)/.test(path)) {
+      ctx.type = "search";
+      ctx.key = "search:sitemap";
+      ctx.question = "Need help finding a Portland listing?";
       return ctx;
     }
 
@@ -1050,20 +1127,91 @@
       return ctx;
     }
 
-    if (/^\/blog\//.test(path)) {
-      ctx.type = "blog";
-      ctx.key = "blog:" + (parts[parts.length - 1] || "post");
-      ctx.question = "Hi, I'm Ricky B. Need help with your search?";
+    var guides = {
+      "portland-relocation-guide": {
+        type: "guide",
+        key: "guide:relocation",
+        question: "Did you have any questions I can answer about relocating to Portland?"
+      },
+      "senior-housing-transition-specialist": {
+        type: "guide",
+        key: "guide:senior",
+        question: "Did you have any questions I can answer about a senior housing transition?"
+      },
+      "personal-representative-support": {
+        type: "guide",
+        key: "guide:probate",
+        question: "Did you have any questions I can answer about personal representative support?"
+      },
+      "preferred-vendors": {
+        type: "vendors",
+        key: "vendors",
+        question: "Have any questions about preferred vendors in the Portland area?"
+      },
+      "communities": {
+        type: "communities",
+        key: "communities",
+        question: "Need help exploring Portland-area communities?"
+      },
+      "about": {
+        type: "about",
+        key: "about",
+        question: "Have any questions about working with Kevin Donahue?"
+      },
+      "contact": {
+        type: "contact",
+        key: "contact",
+        question: "Want to get in touch, or have a question I can answer first?"
+      },
+      "homes-by-style": {
+        type: "guide",
+        key: "guide:style",
+        question: "Have any questions about Portland homes by architectural style?"
+      },
+      "new-construction": {
+        type: "guide",
+        key: "guide:new-construction",
+        question: "Have any questions about new construction in Greater Portland?"
+      }
+    };
+    if (parts[0] && guides[parts[0]]) {
+      var g = guides[parts[0]];
+      ctx.type = g.type;
+      ctx.key = g.key;
+      ctx.question = g.question;
+      ctx.area = h1 || title || "";
       return ctx;
     }
 
+    if (path === "/oregon" || path.indexOf("/oregon/") === 0) {
+      ctx.type = "search";
+      ctx.key = "search:oregon";
+      ctx.question = "Need help searching homes in Oregon?";
+      return ctx;
+    }
+
+    if (path === "/blog") {
+      ctx.type = "blog";
+      ctx.key = "blog:index";
+      ctx.question = "Have a question about a Portland real estate topic?";
+      return ctx;
+    }
+
+    if (/^\/blog\//.test(path)) {
+      ctx.type = "blog";
+      ctx.key = "blog:" + (parts[parts.length - 1] || "post");
+      ctx.question = questionAboutTopic(h1, title, parts[parts.length - 1] || "");
+      return ctx;
+    }
+
+    ctx.type = ctx.type || "other";
     ctx.key = "page:" + (parts[0] || "other");
-    ctx.question = "Hi, I'm Ricky B. Need help with your search?";
+    ctx.question = questionAboutTopic(h1, title, parts[parts.length - 1] || parts[0] || "");
     return ctx;
   }
 
   function teaserLeadIn(ctx, cfg) {
-    var q = (ctx && ctx.question) || "Hi, I'm Ricky B. Need help with your search?";
+    var q = (ctx && ctx.question) || "Did you have any questions I can answer about this page?";
     if (/^hi,?\s*i'?m\s+/i.test(q)) return q;
     var name = (cfg && cfg.botName) || "Ricky B";
     return "Hi, I'm " + name + ". " + q;
@@ -1137,10 +1285,41 @@
     return "auto";
   }
 
+  var DISMISSALS_KEY = "pre_chat_dismissals";
+
+  function maxDismissals(cfg) {
+    var n = Number(cfg && cfg.autoOpenMaxDismissals);
+    if (!isFinite(n) || n < 0) n = 2;
+    return n;
+  }
+
+  function readDismissals(cfg) {
+    var raw = storageGet(DISMISSALS_KEY);
+    var arr = [];
+    try { arr = JSON.parse(raw) || []; } catch (e) { arr = []; }
+    if (!Array.isArray(arr)) arr = [];
+    var hours = snoozeHours(cfg);
+    var cut = hours > 0 ? Date.now() - hours * 60 * 60 * 1000 : 0;
+    return arr.map(Number).filter(function (t) { return t && t > cut; });
+  }
+
+  function rememberDismissal(cfg) {
+    var list = readDismissals(cfg);
+    list.push(Date.now());
+    storageSet(DISMISSALS_KEY, JSON.stringify(list));
+  }
+
+  function isGloballySnoozed(cfg) {
+    var max = maxDismissals(cfg);
+    if (max === 0) return false;
+    return readDismissals(cfg).length >= max;
+  }
+
   function shouldOpenFullOnLoad(cfg) {
     if (hasChatOpenHash()) return true;
     var v = cfg && cfg.openOnLoad;
     if (v === false || v === "false" || v === "0") return false;
+    if (isGloballySnoozed(cfg)) return false;
     if (isAutoOpenSnoozed(cfg)) return false;
     var mode = teaserModeOf(cfg);
     if (mode === "always") return false;
@@ -1152,6 +1331,7 @@
     var mode = teaserModeOf(cfg);
     if (mode === "off") return false;
     if (hasChatOpenHash()) return false;
+    if (isGloballySnoozed(cfg)) return false;
     if (mode === "always") return true;
     return !isHomePage(cfg);
   }
@@ -1477,7 +1657,7 @@
     var ctx = this.pageContext || detectPageContext(this.cfg);
     this.pageContext = ctx;
     if (this.state.open) return;
-    if (isTeaserSnoozed(this.cfg, ctx.key)) return;
+    if (isGloballySnoozed(this.cfg) || isTeaserSnoozed(this.cfg, ctx.key)) return;
     this.renderTeaserText(ctx);
     if (this.ui.teaser) {
       this.ui.teaser.classList.add("is-visible");
@@ -1505,6 +1685,7 @@
   Widget.prototype.dismissTeaser = function () {
     var ctx = this.pageContext || detectPageContext(this.cfg);
     rememberTeaserDismissed(this.cfg, ctx && ctx.key);
+    rememberDismissal(this.cfg);
     this.hideTeaser();
   };
 
@@ -1532,6 +1713,7 @@
   Widget.prototype.close = function () {
     this.state.open = false;
     rememberClosed(this.cfg);
+    rememberDismissal(this.cfg);
     if (!isHomePage(this.cfg)) {
       var ctx = this.pageContext || detectPageContext(this.cfg);
       rememberTeaserDismissed(this.cfg, ctx && ctx.key);
