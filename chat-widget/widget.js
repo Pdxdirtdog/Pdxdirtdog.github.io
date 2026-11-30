@@ -1087,46 +1087,6 @@
       return ctx;
     }
 
-    if (isSellerPage(cfg)) {
-      ctx.type = "seller";
-      ctx.key = "seller:" + (parts[parts.length - 1] || "seller");
-      ctx.question = (cfg && cfg.sellerGreeting) || "Hi, I'm Ricky B. Thinking about selling? How can I help today?";
-      return ctx;
-    }
-
-    if (town && path !== String(town.path || "").replace(/\/+$/, "")) {
-      var sub = parts[parts.length - 1] || "";
-      if (sub && sub !== "neighborhoods" && sub !== "schools" && sub !== "homes") {
-        ctx.type = "neighborhood";
-        ctx.town = town.name;
-        areaName = h1 || titleFromSlug(sub);
-        if (areaName) areaName = areaName.replace(/\s*[|:].*$/, "").trim();
-        ctx.area = areaName;
-        ctx.key = "neighborhood:" + sub;
-        ctx.question = areaName
-          ? "Did you have any questions I can answer about the " + areaName + " neighborhood?"
-          : "Did you have any questions I can answer about this " + town.name + " neighborhood?";
-        return ctx;
-      }
-      if (sub === "neighborhoods") {
-        ctx.type = "town";
-        ctx.area = town.name;
-        ctx.town = town.name;
-        ctx.key = "town-neighborhoods:" + town.path;
-        ctx.question = "Need help exploring " + town.name + " neighborhoods?";
-        return ctx;
-      }
-    }
-
-    if (town) {
-      ctx.type = "town";
-      ctx.area = town.name;
-      ctx.town = town.name;
-      ctx.key = "town:" + String(town.path || "").replace(/\//g, "");
-      ctx.question = "Did you have any questions I can answer about living in " + town.name + "?";
-      return ctx;
-    }
-
     var guides = {
       "portland-relocation-guide": {
         type: "guide",
@@ -1180,6 +1140,46 @@
       ctx.key = g.key;
       ctx.question = g.question;
       ctx.area = h1 || title || "";
+      return ctx;
+    }
+
+    if (isSellerPage(cfg)) {
+      ctx.type = "seller";
+      ctx.key = "seller:" + (parts[parts.length - 1] || "seller");
+      ctx.question = (cfg && cfg.sellerGreeting) || "Hi, I'm Ricky B. Thinking about selling? How can I help today?";
+      return ctx;
+    }
+
+    if (town && path !== String(town.path || "").replace(/\/+$/, "")) {
+      var sub = parts[parts.length - 1] || "";
+      if (sub && sub !== "neighborhoods" && sub !== "schools" && sub !== "homes") {
+        ctx.type = "neighborhood";
+        ctx.town = town.name;
+        areaName = h1 || titleFromSlug(sub);
+        if (areaName) areaName = areaName.replace(/\s*[|:].*$/, "").trim();
+        ctx.area = areaName;
+        ctx.key = "neighborhood:" + sub;
+        ctx.question = areaName
+          ? "Did you have any questions I can answer about the " + areaName + " neighborhood?"
+          : "Did you have any questions I can answer about this " + town.name + " neighborhood?";
+        return ctx;
+      }
+      if (sub === "neighborhoods") {
+        ctx.type = "town";
+        ctx.area = town.name;
+        ctx.town = town.name;
+        ctx.key = "town-neighborhoods:" + town.path;
+        ctx.question = "Need help exploring " + town.name + " neighborhoods?";
+        return ctx;
+      }
+    }
+
+    if (town) {
+      ctx.type = "town";
+      ctx.area = town.name;
+      ctx.town = town.name;
+      ctx.key = "town:" + String(town.path || "").replace(/\//g, "");
+      ctx.question = "Did you have any questions I can answer about living in " + town.name + "?";
       return ctx;
     }
 
