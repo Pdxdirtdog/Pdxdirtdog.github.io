@@ -1320,13 +1320,16 @@
 
   function shouldOpenFullOnLoad(cfg) {
     if (hasChatOpenHash()) return true;
-    var v = cfg && cfg.openOnLoad;
-    if (v === false || v === "false" || v === "0") return false;
     if (isGloballySnoozed(cfg)) return false;
     if (isAutoOpenSnoozed(cfg)) return false;
     var mode = teaserModeOf(cfg);
     if (mode === "always") return false;
-    if (mode === "off") return true;
+    var v = cfg && cfg.openOnLoad;
+    var openOff = (v === false || v === "false" || v === "0");
+    /* teaserMode "off": honor openOnLoad. teaserMode "auto": the homepage
+       still gets the delayed full-panel prompt even if Sierra set
+       openOnLoad to false (that flag used to mean "don't open instantly"). */
+    if (mode === "off") return !openOff;
     return isHomePage(cfg);
   }
 
