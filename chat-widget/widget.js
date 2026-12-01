@@ -18,8 +18,9 @@
  *     autoOpenSnoozeHours, // default 24; close stays in effect across pages
  *     autoOpenMaxDismissals, // default 2; after this many panel closes or teaser X's in the window, no auto popups
  *     teaserMode,       // "auto" (default): full panel on home, teaser elsewhere; "off"; "always"
- *     teaserDelayMs,    // default 4000
- *     teaserSnoozeHours // default 24, per area/page type
+ *     teaserDelayMs,    // default 4000; minimum wait before any auto popup
+ *     teaserSnoozeHours, // default 24, per area/page type
+ *     scrollTriggerPct  // default 0.5; auto popup waits until this fraction of the page has been brought into view
  *   };
  *
  * Public API: window.PREChat.open() / close() / toggle() / reset()
@@ -72,7 +73,9 @@
     /* auto = full panel on the homepage; compact teaser on other pages. */
     teaserMode: "auto",
     teaserDelayMs: 4000,
-    teaserSnoozeHours: 24
+    teaserSnoozeHours: 24,
+    /* Auto popups wait until (scrollY + viewport height) / document height reaches this. */
+    scrollTriggerPct: 0.5
   };
 
   var AREA_GROUPS = [
@@ -1336,6 +1339,42 @@
     return !isHomePage(cfg);
   }
 
+  function scrollTriggerPct(cfg) {
+    var n = Number(cfg && cfg.scrollTriggerPct);
+    if (!isFinite(n) || n <= 0) n = 0.5;
+    if (n > 1 && n <= 100) n = n / 100;
+    if (n > 1) n = 0.5;
+    return n;
+  }
+
+  /* How much of the document has been brought into view: the bottom of
+     the viewport as a fraction of document height. 0.5 means the visitor
+     has reached the midpoint of the page (or the page is short enough
+     that at least half of it is already visible). */
+  function pageScrollDepth() {
+    var se = document.scrollingElement || document.documentElement;
+    var height = Math.max(
+      (se && se.scrollHeight) || 0,
+      (document.documentElement && document.documentElement.scrollHeight) || 0,
+      (document.body && document.body.scrollHeight) || 0
+    );
+    var y = (global.scrollY || global.pageYOffset || (se && se.scrollTop) || 0);
+    var vh = global.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 0;
+    if (!height) return 1;
+    return (y + vh) / height;
+  }
+
+  function hasReachedScrollTrigger(cfg) {
+    return pageScrollDepth() >= scrollTriggerPct(cfg);
+  }
+
+  function teaserDelayMs(cfg) {
+    var delay = Number(cfg && cfg.teaserDelayMs);
+    if (!isFinite(delay) || delay < 0) delay = 4000;
+    if (delay > 15000) delay = 15000;
+    return delay;
+  }
+
   function starterChips(cfg) {
     return isSellerPage(cfg) ? sellerStarterChips() : defaultStarterChips();
   }
@@ -1666,20 +1705,76 @@
     this.state.teaser = true;
   };
 
-  Widget.prototype.scheduleTeaser = function () {
+  Widget.prototype.clearAutoPrompt = function () {
+    if (this._teaserTimer) {
+      clearTimeout(this._teaserTimer);
+      this._teaserTimer = null;
+    }
+    if (this._scrollWait) {
+      global.removeEventListener("scroll", this._scrollWait);
+      global.removeEventListener("resize", this._scrollWait);
+      global.removeEventListener("load", this._scrollWait);
+      this._scrollWait = null;
+    }
+  };
+
+  Widget.prototype.scheduleAutoPrompt = function (kind) {
     var self = this;
     if (this.state.open) return;
-    var ctx = this.pageContext || detectPageContext(this.cfg);
-    this.pageContext = ctx;
-    if (isTeaserSnoozed(this.cfg, ctx.key)) return;
-    var delay = Number(this.cfg.teaserDelayMs);
-    if (!isFinite(delay) || delay < 0) delay = 4000;
-    if (delay > 15000) delay = 15000;
-    if (this._teaserTimer) clearTimeout(this._teaserTimer);
+    if (kind === "teaser") {
+      var ctx = this.pageContext || detectPageContext(this.cfg);
+      this.pageContext = ctx;
+      if (isGloballySnoozed(this.cfg) || isTeaserSnoozed(this.cfg, ctx.key)) return;
+    } else if (isGloballySnoozed(this.cfg)) {
+      return;
+    }
+    this.clearAutoPrompt();
+    this._autoPromptKind = kind;
+    this._delayElapsed = false;
+
+    var tryShow = function () {
+      if (self.state.open) {
+        self.clearAutoPrompt();
+        return;
+      }
+      if (isGloballySnoozed(self.cfg)) {
+        self.clearAutoPrompt();
+        return;
+      }
+      if (kind === "teaser") {
+        var key = self.pageContext && self.pageContext.key;
+        if (isTeaserSnoozed(self.cfg, key)) {
+          self.clearAutoPrompt();
+          return;
+        }
+      }
+      if (!self._delayElapsed) return;
+      if (!hasReachedScrollTrigger(self.cfg)) return;
+      self.clearAutoPrompt();
+      if (kind === "panel") {
+        setPageChatOpen(true);
+        self.open({ focus: false });
+      } else if (!self.state.open) {
+        self.showTeaser();
+      }
+    };
+
+    this._scrollWait = tryShow;
+    global.addEventListener("scroll", tryShow, { passive: true });
+    global.addEventListener("resize", tryShow, { passive: true });
+    if (document.readyState !== "complete") {
+      global.addEventListener("load", tryShow, { passive: true });
+    }
+
     this._teaserTimer = setTimeout(function () {
       self._teaserTimer = null;
-      if (!self.state.open) self.showTeaser();
-    }, delay);
+      self._delayElapsed = true;
+      tryShow();
+    }, teaserDelayMs(this.cfg));
+  };
+
+  Widget.prototype.scheduleTeaser = function () {
+    this.scheduleAutoPrompt("teaser");
   };
 
   Widget.prototype.dismissTeaser = function () {
@@ -1695,6 +1790,7 @@
   };
 
   Widget.prototype.open = function (opts) {
+    this.clearAutoPrompt();
     this.hideTeaser();
     this.state.open = true;
     setPageChatOpen(true);
@@ -2692,9 +2788,11 @@
       config: cfg,
       _widget: w
     };
-    if (shouldOpenFullOnLoad(cfg)) {
+    if (hasChatOpenHash()) {
       setPageChatOpen(true);
       w.open({ focus: false });
+    } else if (shouldOpenFullOnLoad(cfg)) {
+      w.scheduleAutoPrompt("panel");
     } else if (shouldScheduleTeaser(cfg)) {
       w.scheduleTeaser();
     }
