@@ -461,7 +461,7 @@
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
-      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+      return ({ "&": "&", "<": "<", ">": ">", '"': """, "'": "&#39;" })[c];
     });
   }
 
@@ -916,7 +916,7 @@
 
   function stripSiteSuffix(s) {
     s = String(s || "")
-      .replace(/&amp;/g, "&")
+      .replace(/&/g, "&")
       .replace(/&nbsp;/g, " ")
       .replace(/&middot;/g, "·")
       .replace(/&[lL]t;/g, "<")
@@ -975,6 +975,175 @@
     return "Have any questions about " + leadTopic(topic) + "?";
   }
 
+
+  var TOWN_TOPIC_SLUGS = {
+    parks: 1,
+    trails: 1,
+    restaurants: 1,
+    dining: 1,
+    schools: 1,
+    homes: 1,
+    neighborhoods: 1,
+    commute: 1,
+    shopping: 1,
+    "things-to-do": 1,
+    nightlife: 1,
+    activities: 1,
+    recreation: 1,
+    events: 1,
+    weather: 1,
+    utilities: 1,
+    transportation: 1,
+    maps: 1,
+    map: 1,
+    living: 1,
+    lifestyle: 1,
+    food: 1,
+    outdoor: 1,
+    outdoors: 1,
+    "what-to-do": 1,
+    visit: 1,
+    visitors: 1,
+    library: 1,
+    libraries: 1,
+    hospitals: 1,
+    healthcare: 1,
+    resources: 1,
+    overview: 1,
+    "community-guide": 1
+  };
+
+  /* Real /<town>/<slug>/ neighborhood slugs from the live sitemap and
+     page inventory. New neighborhoods still classify via breadcrumb or
+     the default. Topic slugs and H1/title patterns are checked first. */
+  var KNOWN_NEIGHBORHOOD_SLUGS = {
+    "barrington-heights": 1,
+    birdshill: 1,
+    "blue-heron": 1,
+    bolton: 1,
+    bryant: 1,
+    "bull-mountain": 1,
+    byrom: 1,
+    canemah: 1,
+    caufield: 1,
+    "central-beaverton": 1,
+    childs: 1,
+    "cook-park": 1,
+    "denney-whitford-raleigh-west": 1,
+    "derry-dell": 1,
+    downtown: 1,
+    "durham-road": 1,
+    east: 1,
+    "east-happy-valley": 1,
+    elyville: 1,
+    evergreen: 1,
+    "first-addition-forest-hills": 1,
+    "five-oaks-triple-creek": 1,
+    foothills: 1,
+    "forest-highlands": 1,
+    "gaffney-lane": 1,
+    glenmorrie: 1,
+    greenway: 1,
+    hallinan: 1,
+    "hazel-grove-westling-farm": 1,
+    "hidden-springs": 1,
+    hillendale: 1,
+    "holly-orchard": 1,
+    ibach: 1,
+    "lake-forest": 1,
+    "lake-grove": 1,
+    "lakeview-summit": 1,
+    lakewood: 1,
+    "martinazzi-woods": 1,
+    marylhurst: 1,
+    "marys-landing": 1,
+    mcloughlin: 1,
+    "mcvey-south-shore": 1,
+    midwest: 1,
+    "mountain-park": 1,
+    "north-shore": 1,
+    "oak-creek": 1,
+    "old-town": 1,
+    palisades: 1,
+    "park-place": 1,
+    "parker-crest": 1,
+    "petes-mountain": 1,
+    rivercrest: 1,
+    riverpark: 1,
+    robinwood: 1,
+    "rock-creek": 1,
+    "rosemont-summit": 1,
+    rosewood: 1,
+    "savanna-oaks": 1,
+    skylands: 1,
+    "skyline-ridge": 1,
+    "south-end": 1,
+    sunset: 1,
+    "tower-vista": 1,
+    "town-center": 1,
+    "two-rivers": 1,
+    uplands: 1,
+    waluga: 1,
+    "west-happy-valley": 1,
+    westlake: 1,
+    westridge: 1,
+    willamette: 1
+  };
+
+  function breadcrumbText(cfg) {
+    if (!liveDomAllowed(cfg) || !global.document) return "";
+    var sels = [
+      ".lg-breadcrumb",
+      "nav.preg-breadcrumb",
+      "nav.lo-crumbs",
+      "nav.v-breadcrumb",
+      ".si-breadcrumb",
+      ".breadcrumb",
+      ".si-container.si-breadcrumb"
+    ];
+    var parts = [];
+    var i;
+    for (i = 0; i < sels.length; i++) {
+      var t = textOf(sels[i]);
+      if (t && parts.indexOf(t) === -1) parts.push(t);
+    }
+    return parts.join(" | ");
+  }
+
+  function crumbLooksLikeNeighborhood(crumb) {
+    return /(^|[\/›>,|])\s*Neighborhoods\s*([\/›>,|]|$)/i.test(String(crumb || ""));
+  }
+
+  function topicPhraseInText(text, townName) {
+    var s = String(text || "").replace(/\s+/g, " ").trim();
+    if (!s) return false;
+    if (/\b(parks and trails|parks\s*&\s*trails|restaurants and dining|things to do|what to do)\b/i.test(s)) return true;
+    var town = String(townName || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (town && new RegExp("^" + town + "\\s+(parks|trails|restaurants|dining|commute|shopping|schools|things to do)\\b", "i").test(s)) return true;
+    return false;
+  }
+
+  function isTownTopicSubpage(sub, h1, title, crumb, townName) {
+    sub = String(sub || "").toLowerCase();
+    if (!sub) return false;
+    if (TOWN_TOPIC_SLUGS[sub]) return true;
+    if (KNOWN_NEIGHBORHOOD_SLUGS[sub] || crumbLooksLikeNeighborhood(crumb)) return false;
+    if (topicPhraseInText(h1, townName) || topicPhraseInText(title, townName)) return true;
+    return false;
+  }
+
+  function townSubpageLabel(h1, title, slug, townName) {
+    var topic = (h1 || title) ? bestTopic(h1, title, slug) : "";
+    if (!topic) {
+      var fromSlug = titleFromSlug(slug);
+      topic = townName && fromSlug ? townName + " " + fromSlug : (fromSlug || townName || "");
+    }
+    topic = String(topic || "").replace(/\s+/g, " ").trim();
+    if (!topic) return "this page";
+    if (!/\bpage$/i.test(topic)) topic += " page";
+    return topic;
+  }
+
   function detectPageContext(cfg) {
     var href = pageHref(cfg) || "";
     var ctx = { type: "other", url: href, question: "", key: "other", area: "", town: "", title: "" };
@@ -991,7 +1160,7 @@
     parts = path.split("/").filter(Boolean);
     h1 = liveDomAllowed(cfg) ? cleanVisibleName(textOf("h1")) : "";
     title = liveDomAllowed(cfg) ? cleanVisibleName((global.document && document.title) || "") : "";
-    crumb = liveDomAllowed(cfg) ? textOf(".si-breadcrumb, .breadcrumb, .si-container.si-breadcrumb") : "";
+    crumb = breadcrumbText(cfg);
     ctx.title = h1 || title;
     town = townFromPath(path);
 
@@ -1155,7 +1324,24 @@
 
     if (town && path !== String(town.path || "").replace(/\/+$/, "")) {
       var sub = parts[parts.length - 1] || "";
-      if (sub && sub !== "neighborhoods" && sub !== "schools" && sub !== "homes") {
+      if (sub === "neighborhoods") {
+        ctx.type = "town";
+        ctx.area = town.name;
+        ctx.town = town.name;
+        ctx.key = "town-neighborhoods:" + town.path;
+        ctx.question = "Need help exploring " + town.name + " neighborhoods?";
+        return ctx;
+      }
+      if (sub && isTownTopicSubpage(sub, h1, title, crumb, town.name)) {
+        var label = townSubpageLabel(h1, title, sub, town.name);
+        ctx.type = "town-subpage";
+        ctx.town = town.name;
+        ctx.area = label.replace(/\s+page$/i, "");
+        ctx.key = "town-subpage:" + sub;
+        ctx.question = "Did you have any questions I can answer about the " + label + "?";
+        return ctx;
+      }
+      if (sub) {
         ctx.type = "neighborhood";
         ctx.town = town.name;
         areaName = h1 || titleFromSlug(sub);
@@ -1165,14 +1351,6 @@
         ctx.question = areaName
           ? "Did you have any questions I can answer about the " + areaName + " neighborhood?"
           : "Did you have any questions I can answer about this " + town.name + " neighborhood?";
-        return ctx;
-      }
-      if (sub === "neighborhoods") {
-        ctx.type = "town";
-        ctx.area = town.name;
-        ctx.town = town.name;
-        ctx.key = "town-neighborhoods:" + town.path;
-        ctx.question = "Need help exploring " + town.name + " neighborhoods?";
         return ctx;
       }
     }
