@@ -505,6 +505,47 @@
     });
   };
 
+  Widget.prototype.placeLauncher = function () {
+    var launcher = this.ui && this.ui.launcher;
+    if (!launcher) return;
+    var narrow = (global.innerWidth || 0) <= 767;
+    var base = 20;
+    var right = narrow ? 16 : 20;
+    var size = 64;
+    var gap = 12;
+    var vw = global.innerWidth || 0;
+    var vh = global.innerHeight || 0;
+    var left = vw - right - size;
+    var needed = base;
+    var host = this.host;
+    var nodes = document.querySelectorAll("a, button, input, textarea, select, label, [role='button']");
+    var i, el, r, ox, launchTop, oy, cand;
+    for (i = 0; i < nodes.length; i++) {
+      el = nodes[i];
+      if (host && host.contains(el)) continue;
+      r = el.getBoundingClientRect();
+      if (r.width < 8 || r.height < 8) continue;
+      if (r.bottom <= 0 || r.top >= vh) continue;
+      ox = Math.min(r.right, left + size) - Math.max(r.left, left);
+      if (ox <= 4) continue;
+      launchTop = vh - needed - size;
+      oy = Math.min(r.bottom, vh - needed) - Math.max(r.top, launchTop);
+      if (oy > 4) {
+        cand = Math.ceil(vh - r.top + gap);
+        if (cand > needed) needed = cand;
+      }
+    }
+    var cap = Math.round(vh * 0.42);
+    if (needed > cap) needed = cap;
+    if (needed < base) needed = base;
+    launcher.style.right = right + "px";
+    launcher.style.bottom = needed + "px";
+    if (this.ui.panel) {
+      var panelBottom = narrow ? Math.max(92, needed + size + 8) : 96;
+      this.ui.panel.style.bottom = panelBottom + "px";
+    }
+  };
+
   Widget.prototype.open = function () {
     this.state.open = true;
     this.ui.panel.classList.add("is-open");
@@ -531,6 +572,15 @@
     var cfg = readConfig();
     var w = new Widget(cfg);
     w.mount();
+    w.placeLauncher();
+    var onPlace = function () { w.placeLauncher(); };
+    global.addEventListener("resize", onPlace);
+    global.addEventListener("scroll", onPlace, { passive: true });
+    if (global.document && global.document.fonts && global.document.fonts.ready) {
+      global.document.fonts.ready.then(onPlace).catch(function () {});
+    }
+    global.setTimeout(onPlace, 400);
+    global.setTimeout(onPlace, 1200);
     global.KevinProbate = {
       open: function () { w.open(); },
       close: function () { w.close(); },
