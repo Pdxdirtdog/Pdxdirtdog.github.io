@@ -89,10 +89,10 @@
       ctx.caseNumber = String(slugMatch[2] || "").toUpperCase();
     }
     var h1 = textOf("h1");
-    if (h1) {
-      var namePart = h1.replace(/\s*,?\s*personal representative\s*$/i, "").trim();
-      if (namePart && namePart.length < 80) ctx.prName = namePart;
-      if (ctx.prName && !ctx.surname) {
+    var named = h1 && h1.match(/^\s*([A-Za-z][A-Za-z .'-]{1,60}?)\s*,\s*personal representatives?\.?\s*$/i);
+    if (named) {
+      ctx.prName = named[1].replace(/\s+/g, " ").trim();
+      if (!ctx.surname) {
         var bits = ctx.prName.split(/\s+/);
         if (bits.length) ctx.surname = bits[bits.length - 1];
       }
