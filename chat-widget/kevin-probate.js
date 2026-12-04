@@ -4,8 +4,16 @@
  *
  * Config (window.KevinProbateConfig):
  *   apiUrl, leadWebhookUrl, avatarUrl, phoneNumber, position
+ *   openOnScrollBottom, // default true; open the full panel at page bottom
+ *   scrollBottomPct,    // default 0.98; also treats remaining scroll <= 80px as bottom
+ *   autoOpenSnoozeHours,// default 24; close skips auto-open for this many hours
+ *   shortPageDelayMs    // default 4000; wait before auto-open on pages that cannot scroll
  *
- * No auto-open. No teaser bubble. Opens only from the launcher.
+ * No teaser bubble. The launcher always opens the panel.
+ * Auto-open fires when the visitor scrolls to the bottom of the page.
+ * A short, unscrollable page waits shortPageDelayMs instead of opening on first paint.
+ * Closing the panel snoozes auto-open for autoOpenSnoozeHours. The launcher is never blocked.
+ * Auto-open does not focus the input (avoids the mobile keyboard). Launcher opens still do.
  * Public API: window.KevinProbate.open() / close() / toggle()
  */
 (function (global) {
@@ -28,10 +36,107 @@
     persona: "kevin-probate",
     position: "right",
     openOnLoad: false,
-    teaserMode: "off"
+    teaserMode: "off",
+    openOnScrollBottom: true,
+    scrollBottomPct: 0.98,
+    autoOpenSnoozeHours: 24,
+    shortPageDelayMs: 4000
   };
 
   var ROOT_ID = "kevin-probate-root";
+  var CLOSED_AT_KEY = "kevin_probate_closed_at";
+  var BOTTOM_REMAINING_PX = 80;
+
+  function storageGet(key) {
+    try {
+      return global.localStorage.getItem(key) || "";
+    } catch (e) {}
+    try {
+      return global.sessionStorage.getItem(key) || "";
+    } catch (e2) {}
+    return "";
+  }
+
+  function storageSet(key, value) {
+    try {
+      global.localStorage.setItem(key, value);
+      return;
+    } catch (e) {}
+    try {
+      global.sessionStorage.setItem(key, value);
+    } catch (e2) {}
+  }
+
+  function snoozeHours(cfg) {
+    var n = Number(cfg && cfg.autoOpenSnoozeHours);
+    if (!isFinite(n) || n < 0) n = 24;
+    return n;
+  }
+
+  function isAutoOpenSnoozed(cfg) {
+    var ts = parseInt(storageGet(CLOSED_AT_KEY), 10);
+    if (!ts) return false;
+    var hours = snoozeHours(cfg);
+    if (hours === 0) return false;
+    return (Date.now() - ts) < hours * 60 * 60 * 1000;
+  }
+
+  function rememberClosed() {
+    storageSet(CLOSED_AT_KEY, String(Date.now()));
+  }
+
+  function isOpenOnScrollBottom(cfg) {
+    var v = cfg && cfg.openOnScrollBottom;
+    if (v === false || v === "false" || v === "0" || v === 0) return false;
+    return true;
+  }
+
+  function shortPageDelayMs(cfg) {
+    var delay = Number(cfg && cfg.shortPageDelayMs);
+    if (!isFinite(delay) || delay < 0) delay = 4000;
+    if (delay > 15000) delay = 15000;
+    return delay;
+  }
+
+  function scrollBottomPct(cfg) {
+    var n = Number(cfg && cfg.scrollBottomPct);
+    if (!isFinite(n) || n <= 0) n = 0.98;
+    if (n > 1 && n <= 100) n = n / 100;
+    if (n > 1) n = 0.98;
+    return n;
+  }
+
+  function pageMetrics() {
+    var se = document.scrollingElement || document.documentElement;
+    var height = Math.max(
+      (se && se.scrollHeight) || 0,
+      (document.documentElement && document.documentElement.scrollHeight) || 0,
+      (document.body && document.body.scrollHeight) || 0
+    );
+    var y = (global.scrollY || global.pageYOffset || (se && se.scrollTop) || 0);
+    var vh = global.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 0;
+    return { height: height, y: y, vh: vh };
+  }
+
+  function pageScrollDepth() {
+    var m = pageMetrics();
+    if (!m.height) return 1;
+    return (m.y + m.vh) / m.height;
+  }
+
+  function remainingScrollPx() {
+    var m = pageMetrics();
+    return Math.max(0, m.height - (m.y + m.vh));
+  }
+
+  function hasReachedBottom(cfg) {
+    return pageScrollDepth() >= scrollBottomPct(cfg) || remainingScrollPx() <= BOTTOM_REMAINING_PX;
+  }
+
+  function pageIsUnscrollable() {
+    var m = pageMetrics();
+    return m.height <= m.vh + BOTTOM_REMAINING_PX;
+  }
 
   function readConfig() {
     var cfg = {};
@@ -220,7 +325,7 @@
   function Widget(cfg) {
     this.cfg = cfg;
     this.pageContext = detectPageContext();
-    this.state = { open: false, messages: [], busy: false, lead: null, stopped: false };
+    this.state = { open: false, autoOpened: false, messages: [], busy: false, lead: null, stopped: false };
     this.ui = {};
   }
 
@@ -546,11 +651,13 @@
     }
   };
 
-  Widget.prototype.open = function () {
+  Widget.prototype.open = function (opts) {
     this.state.open = true;
     this.ui.panel.classList.add("is-open");
     this.ui.panel.removeAttribute("hidden");
     this.ui.launcher.setAttribute("aria-expanded", "true");
+    var skipFocus = opts && opts.skipFocus;
+    if (skipFocus) return;
     var self = this;
     setTimeout(function () { self.ui.input && self.ui.input.focus(); }, 50);
   };
@@ -560,6 +667,20 @@
     this.ui.panel.classList.remove("is-open");
     this.ui.panel.setAttribute("hidden", "hidden");
     this.ui.launcher.setAttribute("aria-expanded", "false");
+    rememberClosed();
+  };
+
+  Widget.prototype.maybeAutoOpen = function (ctx) {
+    if (!this.ui || !this.ui.panel) return;
+    if (this.state.open || this.state.autoOpened) return;
+    if (!isOpenOnScrollBottom(this.cfg)) return;
+    if (isAutoOpenSnoozed(this.cfg)) return;
+    if (!hasReachedBottom(this.cfg)) return;
+    var unscrollable = pageIsUnscrollable();
+    if (!ctx.hasUserScrolled && !unscrollable) return;
+    if (!ctx.hasUserScrolled && unscrollable && !ctx.delayElapsed) return;
+    this.state.autoOpened = true;
+    this.open({ skipFocus: true });
   };
 
   Widget.prototype.toggle = function () {
@@ -573,14 +694,33 @@
     var w = new Widget(cfg);
     w.mount();
     w.placeLauncher();
-    var onPlace = function () { w.placeLauncher(); };
+    var startY = pageMetrics().y;
+    var ctx = {
+      startY: startY,
+      hasUserScrolled: startY > 8,
+      delayElapsed: false
+    };
+    var onPlace = function () {
+      w.placeLauncher();
+      w.maybeAutoOpen(ctx);
+    };
+    var onScroll = function () {
+      var y = pageMetrics().y;
+      if (Math.abs(y - ctx.startY) > 8) ctx.hasUserScrolled = true;
+      w.placeLauncher();
+      w.maybeAutoOpen(ctx);
+    };
     global.addEventListener("resize", onPlace);
-    global.addEventListener("scroll", onPlace, { passive: true });
+    global.addEventListener("scroll", onScroll, { passive: true });
     if (global.document && global.document.fonts && global.document.fonts.ready) {
       global.document.fonts.ready.then(onPlace).catch(function () {});
     }
     global.setTimeout(onPlace, 400);
     global.setTimeout(onPlace, 1200);
+    global.setTimeout(function () {
+      ctx.delayElapsed = true;
+      w.maybeAutoOpen(ctx);
+    }, shortPageDelayMs(cfg));
     global.KevinProbate = {
       open: function () { w.open(); },
       close: function () { w.close(); },
