@@ -3,7 +3,7 @@
  * Separate from the Ricky B widget on PortlandRealEstate.guide.
  *
  * Config (window.KevinProbateConfig):
- *   apiUrl, leadWebhookUrl, avatarUrl, phoneNumber, position
+ *   apiUrl, leadWebhookUrl, avatarUrl (unset or the old Ricky B photo -> green REALTOR R), phoneNumber, position
  *   openOnScrollBottom, // default true; open the full panel at page bottom
  *   scrollBottomPct,    // default 0.98; also treats remaining scroll <= 80px as bottom
  *   autoOpenSnoozeHours,// default 24; close skips auto-open for this many hours
@@ -20,7 +20,7 @@
   "use strict";
 
   var SITE = "https://portlandprobateservice.com";
-  var AVATAR = "https://pdxdirtdog.github.io/chat-widget/ricky-b-avatar.svg";
+  var AVATAR = "https://pdxdirtdog.github.io/chat-widget/realtor-r-green.svg";
   var API = "https://pre-chat-api.portlandrealestate-guide.workers.dev";
 
   var DEFAULTS = {
@@ -138,6 +138,15 @@
     return m.height <= m.vh + BOTTOM_REMAINING_PX;
   }
 
+  /* Kevin's mark is the REALTOR R on light green, never a headshot. Any config
+     that is unset or still points at the old Ricky B photo gets the green R. */
+  var GREEN_R = AVATAR;
+  function resolveAvatar(url) {
+    var u = String(url || "").trim();
+    if (!u || /ricky-b-avatar/i.test(u)) return GREEN_R;
+    return u;
+  }
+
   function readConfig() {
     var cfg = {};
     Object.keys(DEFAULTS).forEach(function (k) { cfg[k] = DEFAULTS[k]; });
@@ -145,6 +154,7 @@
     Object.keys(DEFAULTS).forEach(function (k) {
       if (fromWin[k] != null && fromWin[k] !== "") cfg[k] = fromWin[k];
     });
+    cfg.avatarUrl = resolveAvatar(cfg.avatarUrl);
     cfg.phoneNumber = String(cfg.phoneNumber || DEFAULTS.phoneNumber).replace(/\D/g, "");
     if (cfg.phoneNumber.length === 11 && cfg.phoneNumber.charAt(0) === "1") {
       cfg.phoneNumber = cfg.phoneNumber.slice(1);
@@ -263,10 +273,10 @@
     ".kp-launcher{",
     "  position:fixed;right:20px;bottom:20px;z-index:2147483000;",
     "  width:64px;height:64px;border-radius:50%;border:0;padding:0;cursor:pointer;",
-    "  background:#fff;box-shadow:0 6px 20px rgba(38,53,33,.22);",
+    "  background:#c0dca9;box-shadow:0 6px 20px rgba(38,53,33,.22);",
     "  overflow:hidden;display:flex;align-items:center;justify-content:center;",
     "}",
-    ".kp-launcher img{width:100%;height:100%;object-fit:cover;display:block;}",
+    ".kp-launcher img{width:100%;height:100%;object-fit:contain;display:block;}",
     ".kp-launcher .kp-initials{font:700 18px var(--font);color:var(--ink);}",
     ".kp-launcher:hover,.kp-launcher:focus-visible{transform:scale(1.05);outline:none;box-shadow:0 8px 24px rgba(38,53,33,.28);}",
     ".kp-launcher[aria-expanded='true']{display:none;}",
@@ -284,8 +294,8 @@
     "  flex:0 0 auto;background:var(--ink);color:#fffdf8;padding:12px 14px 12px 14px;",
     "  display:flex;align-items:center;gap:10px;",
     "}",
-    ".kp-head-av{position:relative;flex:0 0 auto;width:40px;height:40px;border-radius:50%;overflow:hidden;background:#173d50;}",
-    ".kp-head-av img{width:100%;height:100%;object-fit:cover;display:block;}",
+    ".kp-head-av{position:relative;flex:0 0 auto;width:40px;height:40px;border-radius:50%;overflow:hidden;background:#c0dca9;}",
+    ".kp-head-av img{width:100%;height:100%;object-fit:contain;display:block;}",
     ".kp-head-text{flex:1;min-width:0;}",
     ".kp-head-title{font:700 15px/1.2 var(--font);margin:0;color:#fffdf8;}",
     ".kp-head-sub{font:500 10px/1.35 var(--font);margin:2px 0 0;color:rgba(255,253,248,.88);}",
@@ -296,8 +306,8 @@
     ".kp-row.me{justify-content:flex-end;}",
     ".kp-bubble{max-width:86%;padding:10px 12px;border-radius:14px;font:500 13.5px/1.45 var(--font);background:#fff;color:var(--ink-2);box-shadow:0 1px 2px rgba(38,53,33,.06);}",
     ".kp-row.me .kp-bubble{background:var(--teal);color:#fff;}",
-    ".kp-mini{width:24px;height:24px;border-radius:50%;overflow:hidden;flex:0 0 auto;background:#fff;}",
-    ".kp-mini img{width:100%;height:100%;object-fit:cover;display:block;}",
+    ".kp-mini{width:24px;height:24px;border-radius:50%;overflow:hidden;flex:0 0 auto;background:#c0dca9;}",
+    ".kp-mini img{width:100%;height:100%;object-fit:contain;display:block;}",
     ".kp-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px;background:#f7f6f2;}",
     ".kp-chip{border:1px solid var(--line);background:#fff;color:var(--teal);border-radius:999px;padding:7px 11px;font:600 12px var(--font);cursor:pointer;}",
     ".kp-chip:hover,.kp-chip:focus-visible{border-color:var(--teal);outline:none;}",

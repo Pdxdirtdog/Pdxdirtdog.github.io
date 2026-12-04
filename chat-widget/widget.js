@@ -42,7 +42,7 @@
     nextgenPath: "/blog/2026-nextgen-homebuyer-report/",
     lendingVendorsPath: "/preferred-vendors/#lending-banking",
     usdaSearchPath: "/property-search/results/?searchtype=2&searchid=2005250",
-    avatarUrl: "https://pdxdirtdog.github.io/chat-widget/ricky-b-avatar.svg",
+    avatarUrl: "https://pdxdirtdog.github.io/chat-widget/realtor-r-green.svg",
     avatarInitials: "R",
     logoUrl: "",
     /* Confirmed by Kevin on Nov 25, 2026: Call me / Text me use this number. */
@@ -225,11 +225,11 @@
     '.pre-avatar-wrap{position:relative;flex:0 0 auto;}',
     '.pre-avatar{',
     '  width:44px;height:44px;border-radius:50%;object-fit:cover;',
-    '  background:#245b74;display:flex;align-items:center;justify-content:center;',
+    '  background:#c0dca9;display:flex;align-items:center;justify-content:center;',
     '  font-family:Montserrat,Nunito,sans-serif;font-weight:700;font-size:16px;',
     '  color:#fff;border:2px solid rgba(255,255,255,.25);overflow:hidden;',
     '}',
-    '.pre-avatar img{width:100%;height:100%;object-fit:cover;display:block;}',
+    '.pre-avatar img{width:100%;height:100%;object-fit:contain;background:#c0dca9;display:block;}',
     '.pre-dot{',
     '  position:absolute;right:0;bottom:0;width:12px;height:12px;',
     '  background:#3dcf5b;border:2px solid #92d400;border-radius:50%;',
@@ -264,11 +264,11 @@
     '.pre-row--user{justify-content:flex-end;}',
     '.pre-mini-av{',
     '  width:24px;height:24px;border-radius:50%;flex:0 0 auto;',
-    '  background:var(--blue);color:#fff;overflow:hidden;',
+    '  background:#c0dca9;color:#404040;overflow:hidden;',
     '  font-family:Montserrat,sans-serif;font-weight:700;font-size:9px;',
     '  display:flex;align-items:center;justify-content:center;',
     '}',
-    '.pre-mini-av img{width:100%;height:100%;object-fit:cover;display:block;}',
+    '.pre-mini-av img{width:100%;height:100%;object-fit:contain;background:#c0dca9;display:block;}',
     '.pre-bubble{',
     '  max-width:82%;padding:10px 13px;border-radius:16px;',
     '  font-size:14.5px;white-space:pre-wrap;word-wrap:break-word;',
@@ -391,9 +391,9 @@
     '.pre-teaser.is-visible{display:flex;}',
     '.pre-teaser-av{',
     '  position:relative;flex:0 0 auto;width:36px;height:36px;border-radius:50%;',
-    '  overflow:hidden;background:var(--blue);border:2px solid #e6e6e6;',
+    '  overflow:hidden;background:#c0dca9;border:2px solid #e6e6e6;',
     '}',
-    '.pre-teaser-av img{width:100%;height:100%;object-fit:cover;display:block;}',
+    '.pre-teaser-av img{width:100%;height:100%;object-fit:contain;background:#c0dca9;display:block;}',
     '.pre-teaser-av .pre-dot{right:-1px;bottom:-1px;width:10px;height:10px;border-width:2px;border-color:#fff;}',
     '.pre-teaser-text{flex:1;min-width:0;color:#404040;}',
     '.pre-teaser-name{font-family:Montserrat,Nunito,sans-serif;font-weight:700;}',
@@ -517,6 +517,15 @@
     return s.replace(/-([a-z])/g, function (_, c) { return c.toUpperCase(); });
   }
 
+  /* Kevin's mark is the REALTOR R on light green, never a headshot. Any config
+     that is unset or still points at the old Ricky B photo gets the green R. */
+  var GREEN_R = "https://pdxdirtdog.github.io/chat-widget/realtor-r-green.svg";
+  function resolveAvatar(url) {
+    var u = String(url || "").trim();
+    if (!u || /ricky-b-avatar/i.test(u)) return GREEN_R;
+    return u;
+  }
+
   function readConfig() {
     var cfg = {};
     var keys = Object.keys(DEFAULTS);
@@ -540,6 +549,7 @@
       });
     }
     cfg.siteBase = String(cfg.siteBase || SITE).replace(/\/$/, "");
+    cfg.avatarUrl = resolveAvatar(cfg.avatarUrl);
     /* Sierra may still send the previous default greeting. Map that exact
        obsolete string to the approved opening so the live site updates
        without a snippet change. Any other custom greeting is left alone. */
