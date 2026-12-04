@@ -280,7 +280,7 @@
     ".kp-launcher .kp-initials{font:700 18px var(--font);color:var(--ink);}",
     ".kp-launcher:hover,.kp-launcher:focus-visible{transform:scale(1.05);outline:none;box-shadow:0 8px 24px rgba(38,53,33,.28);}",
     ".kp-launcher[aria-expanded='true']{display:none;}",
-    ".kp-dot{position:absolute;right:4px;bottom:4px;width:12px;height:12px;background:var(--green);border:2px solid #fff;border-radius:50%;}",
+    ".kp-dot{position:absolute;right:3px;top:3px;width:12px;height:12px;background:var(--green);border:2px solid #fff;border-radius:50%;}",
     ".kp-panel{",
     "  position:fixed;right:20px;bottom:96px;z-index:2147483001;",
     "  width:min(400px, calc(100vw - 24px));height:min(640px, calc(100dvh - 120px));",
