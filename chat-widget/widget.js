@@ -461,7 +461,7 @@
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
-      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&#x26;quot;", "'": "&#39;" })[c];
+      return ({ "&": "&amp;amp;", "<": "&amp;lt;", ">": "&amp;gt;", '"': "&amp;quot;", "'": "&#39;" })[c];
     });
   }
 
@@ -916,7 +916,7 @@
 
   function stripSiteSuffix(s) {
     s = String(s || "")
-      .replace(/&amp;/g, "&")
+      .replace(/&amp;amp;/g, "&")
       .replace(/&nbsp;/g, " ")
       .replace(/&middot;/g, "·")
       .replace(/&[lL]t;/g, "<")
