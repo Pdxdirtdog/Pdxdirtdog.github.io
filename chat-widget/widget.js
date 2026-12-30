@@ -426,6 +426,92 @@
     '  .pre-pulse{animation:none;display:none;}',
     '  .pre-panel,.pre-launcher,.pre-teaser{transition:none;}',
     '  .pre-typing i{animation:none;}',
+    '}',
+    /* ---- Design A "Town-master editorial" (approved by Kevin, Dec 30 2026): visual only ---- */
+    '.pre{--navy:#17323f;--rule:#e3e6e8;--rule-strong:#c9d0d4;--ink:#363636;}',
+    /* Launcher: navy with a white ring; pulse ring unchanged */
+    '.pre-launcher{background:var(--navy);border:2px solid #fff;box-shadow:0 6px 18px rgba(23,50,63,.32);}',
+    '.pre-launcher:hover,.pre-launcher:focus-visible{background:#0f242e;}',
+    '.pre-launcher:focus-visible{outline:3px solid var(--lime);outline-offset:2px;}',
+    '.pre-launcher.is-open{background:var(--navy);}',
+    /* Panel */
+    '.pre-panel{border-radius:0;border:1px solid var(--rule-strong);box-shadow:0 18px 44px rgba(23,50,63,.22);}',
+    '.pre-header{padding:14px 12px 14px 16px;background:var(--navy);color:#fff;border-bottom:3px solid var(--lime);gap:12px;}',
+    '.pre-avatar{border:2px solid rgba(255,255,255,.85);background:var(--navy);font-family:Nunito,sans-serif;}',
+    '.pre-dot{background:var(--lime);border-color:var(--navy);}',
+    '.pre-name{font-family:"DM Serif Display",Georgia,"Times New Roman",serif;font-weight:400;font-size:24px;line-height:1.05;color:#fff;}',
+    '.pre-sub{font-family:Nunito,sans-serif;font-weight:800;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--lime);opacity:1;margin-top:3px;}',
+    '.pre-close{color:#fff;border-radius:0;}',
+    '.pre-close:hover,.pre-close:focus-visible{background:rgba(255,255,255,.14);}',
+    '.pre-close:focus-visible{outline:2px solid var(--lime);outline-offset:-2px;}',
+    '.pre-close svg{width:20px;height:20px;}',
+    /* Messages */
+    '.pre-messages{background:#fff;padding:18px 16px 12px;gap:12px;}',
+    '.pre-row .pre-mini-av{display:none;}',
+    '.pre-bubble{border-radius:0;font-size:15px;line-height:1.5;}',
+    '.pre-bubble--bot{background:#fff;color:var(--ink);border:0;padding:0;max-width:100%;width:100%;}',
+    '.pre-bubble--user{background:var(--navy);color:#fff;border-bottom-right-radius:0;padding:10px 13px;max-width:85%;}',
+    '.pre-greet{display:block;font-family:"DM Serif Display",Georgia,"Times New Roman",serif;font-weight:400;font-size:21px;line-height:1.25;color:var(--navy);margin:0 0 4px;}',
+    '.pre-link{color:#245b74;font-weight:700;}',
+    '.pre-link:hover{border-bottom-color:var(--lime);}',
+    /* List-style choices */
+    '.pre-chips{display:flex;flex-direction:column;flex-wrap:nowrap;gap:0;margin-top:12px;border-top:1px solid var(--rule);}',
+    '.pre-chip{width:100%;background:#fff;color:var(--navy);border:0;border-bottom:1px solid var(--rule);border-radius:0;padding:11px 4px;min-height:44px;font-family:Nunito,sans-serif;font-size:14.5px;font-weight:600;align-items:center;gap:10px;}',
+    '.pre-chip:hover,.pre-chip:focus-visible{background:#f4f6f7;outline:none;}',
+    '.pre-chip:focus-visible{box-shadow:inset 0 0 0 2px var(--navy);}',
+    '.pre-chip svg{color:#245b74;width:17px;height:17px;margin-top:0;}',
+    '.pre-chip::after{content:"\\203A";margin-left:auto;padding-left:8px;color:#6fa300;font-weight:800;font-size:18px;line-height:1;}',
+    '.pre-chip--group{width:100%;flex:0 0 auto;margin:0;padding:12px 4px 6px;border:0;border-bottom:1px solid var(--rule);background:none;color:#5b6b73;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;}',
+    '.pre-chip--group::after{content:none;}',
+    /* Typing */
+    '.pre-typing{display:flex;background:#f4f6f7;border:1px solid var(--rule);padding:12px 16px;width:auto;max-width:none;}',
+    '.pre-typing i{background:#5b6b73;}',
+    /* Lead form */
+    '.pre-form{gap:6px;margin-top:12px;}',
+    '.pre-form label{font-size:11px;font-weight:800;color:var(--navy);letter-spacing:.12em;margin-top:4px;}',
+    '.pre-form input{border:1px solid var(--rule-strong);border-radius:0;padding:10px 12px;min-height:44px;background:#fff;color:var(--ink);font-size:15px;}',
+    '.pre-form input:focus{outline:2px solid var(--navy);outline-offset:0;border-color:var(--navy);}',
+    '.pre-form-go{border-radius:0;min-height:44px;padding:10px 14px;margin-top:6px;background:var(--navy);color:#fff;font-weight:600;font-size:15px;border:2px solid var(--navy);}',
+    '.pre-form-go:hover{background:#0f242e;}',
+    '.pre-form-go:focus-visible{outline:3px solid var(--lime);outline-offset:2px;}',
+    /* Notice */
+    '.pre-note{border-radius:0;border-left:3px solid #c9a227;}',
+    /* Composer */
+    '.pre-composer{border-top:1px solid var(--rule);padding:12px 16px 10px;}',
+    '.pre-field{background:#fff;border:1px solid var(--rule-strong);border-radius:0;}',
+    '.pre-field:focus-within{border-color:var(--navy);box-shadow:0 0 0 2px rgba(23,50,63,.15);}',
+    '.pre-field input{color:var(--ink);font-size:14.5px;}',
+    '.pre-icon-btn{color:var(--navy);border-radius:0;}',
+    '.pre-icon-btn:hover,.pre-icon-btn:focus-visible{background:#eef1f2;outline:none;}',
+    '.pre-icon-btn.is-on{background:var(--navy);color:#fff;}',
+    '.pre-send{border-radius:0;background:var(--navy);color:#fff;}',
+    '.pre-send:hover,.pre-send:focus-visible{background:#0f242e;color:#fff;outline:none;}',
+    '.pre-send:focus-visible{outline:3px solid var(--lime);outline-offset:2px;}',
+    '.pre-cta-row{gap:10px;padding:0 16px 10px;}',
+    '.pre-cta{border-radius:0;height:44px;font-weight:600;font-size:15px;}',
+    '.pre-cta--call{background:#fff;color:var(--navy);border:1px solid var(--navy);}',
+    '.pre-cta--call:hover{background:#f4f6f7;}',
+    '.pre-cta--text{background:var(--navy);color:#fff;border:2px solid var(--navy);}',
+    '.pre-cta--text:hover{background:#0f242e;color:#fff;}',
+    '.pre-cta:focus-visible{outline:3px solid var(--lime);outline-offset:2px;}',
+    '.pre-footer{color:#5b6b73;}',
+    /* Teaser bubble */
+    '.pre-teaser{border-radius:0;border:1px solid var(--rule-strong);border-left:4px solid var(--lime);box-shadow:0 12px 30px rgba(23,50,63,.22);color:var(--ink);}',
+    '.pre-teaser-av{background:var(--navy);border:2px solid var(--navy);}',
+    '.pre-teaser-av .pre-dot{border-color:#fff;background:var(--lime);}',
+    '.pre-teaser-text{color:var(--ink);}',
+    '.pre-teaser-name{font-family:"DM Serif Display",Georgia,"Times New Roman",serif;font-weight:400;font-size:17px;color:var(--navy);}',
+    '.pre-teaser-x{border-radius:0;width:28px;height:28px;color:var(--navy);}',
+    '.pre-teaser:focus-visible{outline:3px solid var(--lime);outline-offset:2px;}',
+    /* Mobile compact bottom sheet: square top corners */
+    '@media (max-width:767px){',
+    '  .pre-panel{border-radius:0;border-left:0;border-right:0;border-bottom:0;height:min(80dvh,680px);max-height:min(80dvh,680px);}',
+    '  .pre-header{padding:10px 12px 10px 16px;}',
+    '  .pre-chips{gap:0;margin-top:10px;}',
+    '  .pre-chip{padding:8px 4px;font-size:15px;min-height:44px;}',
+    '  .pre-messages{padding:12px 16px 8px;}',
+    '  .pre-composer{padding:8px 16px 8px;}',
+    '  .pre-cta-row{padding:0 16px 8px;}',
     '}'
   ].join("\n");
 
@@ -461,7 +547,7 @@
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
-      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+      return ({ "&": "&", "<": "<", ">": ">", '"': """, "'": "&#39;" })[c];
     });
   }
 
@@ -501,7 +587,7 @@
     l.id = "pre-chat-fonts";
     l.rel = "stylesheet";
     l.href =
-      "https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Nunito:wght@400;600;700&display=swap";
+      "https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Montserrat:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap";
     document.head.appendChild(l);
   }
 
@@ -916,7 +1002,7 @@
 
   function stripSiteSuffix(s) {
     s = String(s || "")
-      .replace(/&amp;/g, "&")
+      .replace(/&/g, "&")
       .replace(/&nbsp;/g, " ")
       .replace(/&middot;/g, "·")
       .replace(/&[lL]t;/g, "<")
@@ -2101,7 +2187,16 @@
         return;
       }
       var bubbleKids = [];
-      if (m.text) bubbleKids.push(document.createTextNode(m.text));
+      if (m.text) {
+        /* Design A: set the "Hi, I'm Ricky B." opener in the heading face (presentation only). */
+        var greetPrefix = "Hi, I'm " + ((self.cfg && self.cfg.botName) || "Ricky B") + ".";
+        if (m.text.indexOf(greetPrefix) === 0 && m.text.length > greetPrefix.length + 1) {
+          bubbleKids.push($("span", { class: "pre-greet", text: greetPrefix }));
+          bubbleKids.push(document.createTextNode(m.text.slice(greetPrefix.length).replace(/^\s+/, "")));
+        } else {
+          bubbleKids.push(document.createTextNode(m.text));
+        }
+      }
       if (m.links && m.links.length) {
         var links = $("div", { class: "pre-links" });
         m.links.forEach(function (l) {
